@@ -37,6 +37,7 @@
 
 ## 📢 最新动态
 
+- **[2026.12.07]** [pip SDK 1.0.6](https://pypi.org/project/minicpm-ocr/1.0.6/) 发布：默认版面模型升级为 **PP-DocLayoutV4**，采用官方推理默认参数，支持四边形区域输出、可选页面形变校正及公式分行；Web Demo 同步支持四边形区域显示。升级需 `paddlex>=3.8.0`，默认自动下载 V4 权重；使用自定义配置时请同步更新模型路径，V3 仍可通过 `ppdoclayout3_paddlex` 显式选择。
 - 🔥🔥🔥 **[2026.11.12] MiniCPM-OCR 1.0 现已支持 iOS、Android 与 HarmonyOS 端侧运行！** 文档解析全程在你的设备上完成，无需联网。[立即体验](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#mobile-demo)。
 - **[2026.11.05]** MiniCPM-OCR 1.0 官方 [Docker 镜像](https://hub.docker.com/repository/docker/openbmbofficial/minicpm-ocr/general) 已发布，内置模型权重、SDK 和 vLLM，支持图片与 PDF 的端到端文档解析。部署方式见 [Docker 部署](#docker-deployment)。
 - **[2026.11.02] MiniCPM-OCR 1.0 现已支持 iOS 端侧运行！** 文档解析全程在设备本地完成，支持离线使用。[立即体验](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#mobile-demo)。
@@ -44,7 +45,7 @@
 - **[2026.11.02]** [pip SDK 1.0.4](https://pypi.org/project/minicpm-ocr/1.0.4/) 发布：JSON 输出格式与在线文档解析 API 保持一致，默认自动校正页面方向，并支持 GIF 图片输入。
 - **[2026.10.30]** Web Demo 已开源，支持自行部署和中英文界面切换，详见 [Web Demo 部署教程](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/docs/webdemo_deploy_zh.md)。
 - **[2026.10.29]** [SDK 1.0.3](https://pypi.org/project/minicpm-ocr/1.0.3/) 发布：Markdown 输出保留图片区域的识别文字，并附上对应裁图的链接；[Skill](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#skill) 新增 Ollama 部署指南。
-- 🚀🚀🚀 **[2026.10.27] MiniCPM-OCR 1.0 与 MiniCPM-OCR Jev 正式发布并开源！** 同步提供[模型权重](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#model-weights)、[pip SDK](https://pypi.org/project/minicpm-ocr/)、[Skill](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#skill) 和[免费 API](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#api)。
+- 🚀🚀🚀 **[2026.10.27] MiniCPM-OCR 1.0 与 MiniCPM-OCR Jev 正式发布并开源！** 同步提供[模型权重](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#model-weights)、[pip SDK](https://pypi.org/project/minicpm-ocr/)、[Skill](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#skill) 和[免费 API](https://github.com/OpenBMB/MiniCPM-OCR/blob/main/README_zh.md#api)。 MiniCPM-OCR 1.0 推理框架适配源码（2026-11-16 核对）：[vLLM](./docs/minicpm_ocr_tutorial.md) [`fa3b9d1`](https://github.com/vllm-project/vllm/commit/fa3b9d1377219247060d3c8b49eae199c9e7e154)、[SGLang](./docs/sglang_deploy_zh.md) [`aaab6bf`](https://github.com/tc-mb/sglang/commit/aaab6bfc3de5354b052f2e96d5e566d70b9f69a2)（[PR #45799](https://github.com/sgl-project/sglang/pull/45799) 分支，尚未合并）、[llama.cpp](./docs/llamacpp_deploy_zh.md) [`7eed6b7`](https://github.com/ggml-org/llama.cpp/commit/7eed6b7685d2abc32182c0df330812e3848b862f) 和 [Ollama](./docs/ollama_deploy_zh.md) [`9b39015`](https://github.com/ollama/ollama/commit/9b390157f2a9807e7d6748d31aa86ceba6c01b8c)。上述为源码提交，不代表已进入正式 Release。
 
 ## MiniCPM-OCR 1.0
 
@@ -161,7 +162,7 @@ flowchart LR
     DOC["PDF / 图片"] --> S1
 
     subgraph SDKENV ["minicpm-ocr SDK（独立环境）"]
-        S1["阶段一 · 版面检测<br>PP-DocLayoutV3 版面模型（PaddlePaddle / PaddleX）<br>检测区域与阅读顺序并切块"]
+        S1["阶段一 · 版面检测<br>PP-DocLayoutV4 版面模型（PaddlePaddle / PaddleX）<br>检测区域与阅读顺序并切块"]
         ASM["拼接输出<br>按阅读顺序生成 Markdown / JSON"]
     end
 
@@ -173,7 +174,7 @@ flowchart LR
     S2 -- "文本、表格、公式、图表、印章" --> ASM
 ```
 
-- **阶段一 · 版面检测（SDK 本地运行）**：PP-DocLayoutV3 版面模型检测文档区域（文本、表格、公式、图表、印章等）并分析阅读顺序，SDK 按区域切块。版面检测在 SDK 环境中本地完成，依赖 PaddlePaddle / PaddleX。
+- **阶段一 · 版面检测（SDK 本地运行）**：PP-DocLayoutV4 版面模型检测文档区域（文本、表格、公式、图表、印章等）并分析阅读顺序，SDK 按区域切块。版面检测在 SDK 环境中本地完成，依赖 PaddlePaddle / PaddleX。
 - **阶段二 · 区域识别（推理服务）**：SDK 通过 HTTP 将每个切块发送给 MiniCPM-OCR 1.0 推理服务（由 vLLM、SGLang、llama.cpp 或 Ollama 部署），提示词按区域类型选择（`Text Recognition:`、`Table Recognition:`、`Formula Recognition:` 等），识别结果再按阅读顺序拼接为最终的 Markdown / JSON。
 
 因此，完整的本地部署需要同时准备**两套环境**：SDK 环境（pip 包 `minicpm-ocr`，并额外安装 PaddlePaddle / PaddleX 以运行版面模型）和所选推理后端的服务环境。[Skill](#skill) 给出了从后端选择、环境安装、模型下载到验证的完整步骤；手动部署的相同步骤见 [SDK 使用教程](./docs/minicpm_ocr_tutorial.md)。各区域提示词与各阶段的详细说明见[文档解析流程](./docs/minicpm_ocr_1dot0_zh.md#文档解析流程)。

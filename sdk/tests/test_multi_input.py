@@ -182,7 +182,7 @@ def test_config_reads_file_paths_and_scope(tmp_path, monkeypatch):
 
     for name in ("a.png", "b.png"):
         Image.new("RGB", (10, 10)).save(tmp_path / name)
-    model = tmp_path / "PP-DocLayoutV3_infer"
+    model = tmp_path / "PP-DocLayoutV4_infer"
     model.mkdir()
     (model / "inference.pdiparams").write_bytes(b"w")
     config_path = tmp_path / "cfg.yaml"
@@ -200,7 +200,7 @@ def test_config_reads_file_paths_and_scope(tmp_path, monkeypatch):
 def test_config_rejects_unknown_scope_and_missing_file_paths(tmp_path):
     from minicpmvocr.config import load_config
 
-    model = tmp_path / "PP-DocLayoutV3_infer"
+    model = tmp_path / "PP-DocLayoutV4_infer"
     model.mkdir()
     (model / "inference.pdiparams").write_bytes(b"w")
     base = ("engine:\n  type: vllm\n  server_url: http://localhost:1\n  model_name: m\n"
@@ -262,3 +262,96 @@ def test_split_images_sets_file_scope():
 
     overrides = _build_parse_overrides(_args(inputs=[Path("/in/a.png")], split_images=True))
     assert overrides["pipeline"] == {"image_document_scope": "file"}
+
+
+def test_output_names_avoid_prefix_and_suffix_collisions():
+    from minicpmvocr.cli import _output_names
+
+    sources = [
+        {"source_id": "s001", "path": "/x/a.png"},
+        {"source_id": "s002", "path": "/y/a.pdf"},
+        {"source_id": "s003", "path": "/z/s001_a.png"},
+        {"source_id": "s004", "path": "/z/s001_a_2.png"},
+        {"source_id": "s005", "path": "/z/s001_a_3.png"},
+    ]
+    names = _output_names(sources)
+    assert names == {
+        "s001": "s001_a", "s002": "s002_a", "s003": "s001_a_4",
+        "s004": "s001_a_2", "s005": "s001_a_3",
+    }
+    assert _output_names(sources) == names
+
+
+def test_parse_many_does_not_overwrite_colliding_results(tmp_path, capsys):
+    import json
+    from minicpmvocr.cli import _parse_many
+
+    run_dir = tmp_path / "run"
+    paths = ["/x/a.png", "/y/a.png", "/z/s001_a.png"]
+    texts = ["first document", "second document", "third document"]
+    _write_run(
+        run_dir,
+        [(path, "image", [f"image{i}"]) for i, path in enumerate(paths)],
+        {f"image{i}": (text, []) for i, text in enumerate(texts)},
+        scope="file",
+    )
+    out = tmp_path / "out"
+    args = SimpleNamespace(
+        stdout=False, output=str(out), stream=False, page_delimiter="\n",
+        no_merge_pages=False, json="", inputs=paths,
+    )
+    assert _parse_many(args, {"pipeline": {}, "prompt": {}}, run_dir, {}, {}) == 0
+    assert len(list(out.glob("*.md"))) == 3
+    assert {p.read_text() for p in out.glob("*.md")} == set(texts)
+    records = [json.loads(p.read_text()) for p in out.glob("*.json")]
+    assert {r["path"]: r["markdown"] for r in records} == dict(zip(paths, texts))
+def test_raw_inputs_deduplicate_single_file_against_list(tmp_path, monkeypatch):
+    from minicpmvocr.pipeline._inputs import _collect_raw_inputs
+
+    for name in ("a.png", "b.png", "c.png"):
+        Image.new("RGB", (10, 10)).save(tmp_path / name)
+    monkeypatch.chdir(tmp_path)
+    cfg = {"input": {
+        "file_paths": [str(tmp_path / "b.png"), str(tmp_path / "a.png")],
+        "file_path": "./b.png",
+        "files_dir": str(tmp_path),
+    }}
+    assert _collect_raw_inputs(cfg) == [
+        tmp_path / "b.png", tmp_path / "a.png", tmp_path / "c.png",
+    ]
+
+
+def test_raw_inputs_keep_distinct_single_file_after_list(tmp_path):
+    from minicpmvocr.pipeline._inputs import _collect_raw_inputs
+
+    for name in ("a.png", "b.png"):
+        Image.new("RGB", (10, 10)).save(tmp_path / name)
+    cfg = {"input": {
+        "file_paths": [str(tmp_path / "b.png")],
+        "file_path": str(tmp_path / "a.png"),
+        "image_dir": str(tmp_path),
+    }}
+    assert _collect_raw_inputs(cfg) == [tmp_path / "b.png", tmp_path / "a.png"]
+
+
+def test_duplicate_single_file_does_not_consume_page_limit(tmp_path):
+    from minicpmvocr.pipeline._inputs import _iter_source_pages
+
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    for name in ("a.png", "b.png"):
+        Image.new("RGB", (10, 10)).save(inputs / name)
+    cfg = {
+        "input": {
+            "file_paths": [str(inputs / "a.png")],
+            "file_path": str(inputs / "a.png"),
+            "image_dir": str(inputs),
+            "limit": 2,
+        },
+        "pipeline": {"render_workers": 1},
+    }
+    pages = _iter_source_pages(cfg, tmp_path / "runtime" / "intermediate")
+    assert [page["image_id"] for page in pages] == ["a", "b"]
+    sources = read_sources(tmp_path)["sources"]
+    assert [source["path"] for source in sources] == [str(inputs / "a.png"), str(inputs / "b.png")]
+    assert [source["image_ids"] for source in sources] == [["a"], ["b"]]
